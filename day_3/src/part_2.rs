@@ -1,13 +1,33 @@
-// use std::fs;
-// use std::io::{BufReader, BufRead};
+use std::fs;
 
-pub fn sol(filename: &str) -> u32 {
-    // let file_content = fs::read_to_string(filename).unwrap();
+use crate::common::{Map, Square};
 
-    // let file = File::open(filename).unwrap();
-    // let reader = BufReader::new(file);
-    // for line in reader.lines() {}
+#[cfg(test)]
+mod tests;
 
-    0
+/// Counts the number of squares in the given map
+fn count_squares(map: &Map) -> u32 {
+    let mut nb_squares: u32 = 0;
+
+    for x in 0..map.size {
+        for y in 0..map.size {
+            for size in 1..map.size {
+                if map.is_tree_at(x, y) {
+                    let sq = Square::new(x, y, size);
+
+                    nb_squares += map.is_tree_rot_square_at(&sq)
+                }
+            }
+        }
+    }
+
+    nb_squares
 }
 
+pub fn sol(filename: &str) -> u32 {
+    let file_content = fs::read_to_string(filename).expect("File reading error");
+
+    let map = Map::new(&file_content);
+
+    count_squares(&map)
+}

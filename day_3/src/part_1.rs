@@ -1,5 +1,4 @@
 use std::fs;
-// use std::io::{BufReader, BufRead};
 
 use crate::common::{Map, Square};
 
