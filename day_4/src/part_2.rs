@@ -1,12 +1,12 @@
-// use std::fs;
-// use std::io::{BufReader, BufRead};
+use std::fs;
+use crate::common;
 
-pub fn sol(filename: &str) -> u32 {
-    // let file_content = fs::read_to_string(filename).unwrap();
+pub fn sol(filename: &str) -> usize {
+    let file_content = fs::read_to_string(filename)
+        .expect("Error while reading file")
+        .replace("\n", "");
 
-    // let file = File::open(filename).unwrap();
-    // let reader = BufReader::new(file);
-    // for line in reader.lines() {}
+    let b = common::Barecode::new(&file_content);
 
-    0
+    b.calc_min_instructions()
 }

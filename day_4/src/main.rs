@@ -9,6 +9,6 @@ fn main() {
     println!("    instance data: {}", part_1::sol("data/data.txt"));
 
     println!("\nPart 2:");
-    println!("    test data:     {}", part_2::sol("data/example.txt"));
+    println!("    test data:     {}", part_2::sol("data/example_2.txt"));
     println!("    instance data: {}", part_2::sol("data/data.txt"));
 }
