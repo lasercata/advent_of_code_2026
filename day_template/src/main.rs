@@ -1,9 +1,6 @@
 mod part_1;
 mod part_2;
 
-// use crate::part_1::sol_1;
-// use crate::part_2::sol_2;
-
 fn main() {
     println!("Part 1:");
     println!("    test data:     {}", part_1::sol("data/example.txt"));
