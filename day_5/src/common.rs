@@ -23,16 +23,17 @@ impl<'a> Microwave<'a> {
         let mut possible_numbers: HashMap<u32, InstrSeq> = HashMap::new();
         possible_numbers.insert(0, InstrSeq::new());
 
-        loop {
+        loop {  // While new numbers are found
             let mut to_add: Vec<(u32, InstrSeq)> = Vec::new();
 
-            // Search for new numbers by trying to add an instruction to the already possible ones
+            // Search for new numbers by trying to add an instruction to the already found numbers
             for (nb, instr_seq) in &possible_numbers {
-                // Limit to `max_instr`
+                // Limit to `max_instr` if not None
                 if max_instr.is_some_and(|i| instr_seq.len() >= i) {
                     continue;
                 }
 
+                // Test all instructions
                 for instr_str in &self.available_instr {
                     let instr = Instr::new(instr_str).expect("Invalid instruction");
                     let potential_new_nb = match max_instr {
@@ -40,6 +41,7 @@ impl<'a> Microwave<'a> {
                         Some(_) => instr.apply(*nb)
                     };
 
+                    // If new number found, add it
                     if ! possible_numbers.contains_key(&potential_new_nb) {
                         let mut new_instr_seq = instr_seq.clone();
                         new_instr_seq.push(instr);
@@ -136,11 +138,11 @@ impl Instr {
     fn apply_2(&self, n: u32) -> u32 {
         let potential_res = self.apply(n);
 
-        if potential_res.to_string().chars().count() > 4 {
-            n
+        if potential_res < 10_000 {  // 4 digits in base 10
+            potential_res
         }
         else {
-            potential_res
+            n
         }
     }
 }
