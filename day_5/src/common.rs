@@ -17,8 +17,9 @@ impl<'a> Microwave<'a> {
     }
 
     /// Finds all the numbers that it is possible to generate from the `available_instr`, when using
-    /// at most `max_instr`.
-    fn find_all_possible_numbers(&self, max_instr: usize) -> HashSet<u32> {
+    /// at most `max_instr` (if not None). When `max_instr` is None, the apply function used is the
+    /// one for part2.
+    fn find_all_possible_numbers(&self, max_instr: Option<usize>) -> HashSet<u32> {
         let mut possible_numbers: HashMap<u32, InstrSeq> = HashMap::new();
         possible_numbers.insert(0, InstrSeq::new());
 
@@ -28,13 +29,16 @@ impl<'a> Microwave<'a> {
             // Search for new numbers by trying to add an instruction to the already possible ones
             for (nb, instr_seq) in &possible_numbers {
                 // Limit to `max_instr`
-                if instr_seq.len() >= max_instr {
+                if max_instr.is_some_and(|i| instr_seq.len() >= i) {
                     continue;
                 }
 
                 for instr_str in &self.available_instr {
                     let instr = Instr::new(instr_str).expect("Invalid instruction");
-                    let potential_new_nb = instr.apply(*nb);
+                    let potential_new_nb = match max_instr {
+                        None => instr.apply_2(*nb),
+                        Some(_) => instr.apply(*nb)
+                    };
 
                     if ! possible_numbers.contains_key(&potential_new_nb) {
                         let mut new_instr_seq = instr_seq.clone();
@@ -61,7 +65,7 @@ impl<'a> Microwave<'a> {
 
     /// Solution of the problem: finds all possible numbers with at most `max_instr` 'button
     /// presses', and sum them.
-    pub fn get_sum_of_possible_numbers(&self, max_instr: usize) -> u32 {
+    pub fn get_sum_of_possible_numbers(&self, max_instr: Option<usize>) -> u32 {
         self.find_all_possible_numbers(max_instr).iter().sum()
     }
 }
@@ -124,6 +128,19 @@ impl Instr {
                 .replace(&a.to_string(), &b.to_string())
                 .parse()
                 .expect("Error with replace instr"),
+        }
+    }
+
+    /// Applies the instruction to the given number, with the 4 digits limit (part2): if the
+    /// instruction would make the number grow more than 4 digits, it instead does nothing.
+    fn apply_2(&self, n: u32) -> u32 {
+        let potential_res = self.apply(n);
+
+        if potential_res.to_string().chars().count() > 4 {
+            n
+        }
+        else {
+            potential_res
         }
     }
 }

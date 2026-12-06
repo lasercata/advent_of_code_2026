@@ -13,5 +13,5 @@ pub fn sol(filename: &str) -> u32 {
     let m = common::Microwave::new(instr);
     // println!("{:?}", instr);
 
-    m.get_sum_of_possible_numbers(3)
+    m.get_sum_of_possible_numbers(Some(3))
 }
