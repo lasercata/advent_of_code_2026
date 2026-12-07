@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, iter::once};
 use std::collections::HashMap;
 
 use crate::common::{self, Node};
@@ -21,7 +21,7 @@ fn manhattan_dist(a: Coord, b: Coord) -> usize {
 #[derive(Debug)]
 struct PartialMap {
     map: HashMap<Node, Coord>, // Coordinates of nodes
-    n1: Node, // Reference node
+    c2: Node, // Reference node (corner 2)
     orig: Coord, // Coordinates of the origin.
                  // Internally, all coords are indicated by taking 0, 0 as origin (on the corner).
     size: usize, // Size of the square grid
@@ -29,7 +29,7 @@ struct PartialMap {
 
 impl PartialMap {
     fn create(orig: Coord, size: usize) -> Self {
-        PartialMap { map: HashMap::new(), n1: 0, orig, size }
+        PartialMap { map: HashMap::new(), c2: 0, orig, size }
     }
 
     /// Sets the given corner as map origin.
@@ -37,68 +37,43 @@ impl PartialMap {
         self.map.insert(corner, (0, 0));
     }
 
-    /// Sets the 'n1' node (reference node from anchor).
-    /// Args:
-    ///     - n1: the node ID
-    ///     - dist_to_corner: Manhattan distance between `n1` and the corner
-    ///     - layer: layer of `n1`.
-    fn init_n1(&mut self, n1: Node, dist_to_corner: usize, layer: usize) {
-        let coords = if dist_to_corner < self.size {
-            (dist_to_corner - layer, layer)
-        }
-        else {
-            let diff: usize = 1 + dist_to_corner - self.size;
-            (dist_to_corner - layer - diff, layer + diff)
-        };
-
-        self.map.insert(n1, coords);
-        self.n1 = n1;
+    /// Sets the given corner as second point (coord `(size-1, 0)`)
+    fn init_corner_2(&mut self, corner_2: Node) {
+        self.map.insert(corner_2, (self.size - 1, 0));
+        self.c2 = corner_2;
     }
 
     /// Adds the node `n`.
     /// Args:
     ///     - n: the node ID
-    ///     - dist_to_corner: Manhattan distance between `n` and the corner
-    ///     - dist_to_n1: Manhattan distance between `n` and `n1`
+    ///     - dist_to_corner_1: Manhattan distance between `n` and the corner 1 (origin)
+    ///     - dist_to_corner_2: Manhattan distance between `n` and the corner 2 (size - 1, 0)
     ///     - layer: layer of `n`.
     fn add_node(
         &mut self,
         n: Node,
-        dist_to_corner: usize,
-        dist_to_n1: usize,
+        dist_to_corner_1: usize,
+        dist_to_corner_2: usize,
         layer: usize,
         // d_to_others: &HashMap<Node, usize>
     ) {
-        let c0 = (dist_to_corner - layer, layer);  // Does not takes size into account
+        let c0 = (dist_to_corner_1 - layer, layer);  // Does not takes size into account
         let c1 =
-            if dist_to_corner < self.size {
+            if dist_to_corner_1 < self.size {
                 c0
             }
             else {
-                let diff: usize = 1 + dist_to_corner - self.size;
+                let diff: usize = 1 + dist_to_corner_1 - self.size;
                 (c0.0 - diff, c0.1 + diff)
             };
         let c2 = (c1.1, c1.0);
-        let c_n1 = self.map[&self.n1];
+        let corner_2 = self.map[&self.c2];
 
-        // if d_to_others.iter().all(|(nd, &d)| {
-        //     if let Some(c_ref) = self.map.get(nd) {
-        //         manhattan_dist(*c_ref, c1) == d
-        //         // manhattan_dist(*c_ref, c1) == d || manhattan_dist(*c_ref, c2) == d
-        //     }
-        //     else {
-        //         println!("While testing adding node {n}, node {nd} not yet here");
-        //         true
-        //     }
-        // }) {
-        //     println!("azerazerazerazerazerazerazer ({n})");
-        // }
-
-        if c1 != c2 && manhattan_dist(c_n1, c1) == manhattan_dist(c_n1, c2) {
+        if c1 != c2 && manhattan_dist(corner_2, c1) == manhattan_dist(corner_2, c2) {
             println!("Warning while adding node {n}: cannot ensure coordinates: 50% to be wrong");
             self.map.insert(n, c1);
         }
-        else if manhattan_dist(c_n1, c1) == dist_to_n1 {
+        else if manhattan_dist(corner_2, c1) == dist_to_corner_2 {
             self.map.insert(n, c1);
         }
         else {
@@ -179,48 +154,20 @@ fn find_coord(
     target_id: Node,
     orig: Coord
 ) -> Coord {
-    // Calc dist to corner
-    let corner = g.find_corner_from(1);
-    let mut d_to_corner: HashMap<Node, usize> = HashMap::new();
+    // Calc dist to corners
+    let corner_1 = g.find_corner_from(1, false);
+    let corner_2 = g.find_corner_from(corner_1, true);
+    let mut d_to_corner_1: HashMap<Node, usize> = HashMap::new();
+    let mut d_to_corner_2: HashMap<Node, usize> = HashMap::new();
 
-    for n in anchor.keys() {
-        d_to_corner.insert(*n, g.calc_distance(corner, *n));
+    for n in anchor.keys().chain(once(&target_id)) {
+        d_to_corner_1.insert(*n, g.calc_distance(corner_1, *n));
+        d_to_corner_2.insert(*n, g.calc_distance(corner_2, *n));
     }
-    d_to_corner.insert(target_id, g.calc_distance(corner, target_id));
 
-    // println!("\nCorner: {}", corner);
+    // println!("\nCorner 1: {}", corner_1);
+    // println!("Corner 2: {}", corner_2);
     // println!("d_to_corner: {:?}", d_to_corner);
-
-    // Distance to 1 (or first node from anchor)
-    let mut d_to_n1: HashMap<Node, usize> = HashMap::new();
-    let (&n1, _) = anchor.iter().next().expect("error: `anchor` must have at least one element");
-
-    for n in anchor.keys() {
-        if n != &n1 {
-            d_to_n1.insert(*n, g.calc_distance(n1, *n));
-        }
-    }
-    d_to_n1.insert(target_id, g.calc_distance(n1, target_id));
-
-    // println!("n1: {}", n1);
-    // println!("d_to_n1: {:?}", d_to_n1);
-
-    // // TESTSETSETSET
-    // // {i: {j1: d(i, j1), ...}, ...}
-    // let mut d_test: HashMap<Node, HashMap<Node, usize>> = HashMap::new();
-    // for i in vec![1, 2, 3, target_id] { //TODO: anchor.keys()...
-    //     let mut inner: HashMap<Node, usize> = HashMap::new();
-    //
-    //     for j in vec![1, 2, 3, target_id] {
-    //         if i != j {
-    //             inner.insert(j, g.calc_distance(i, j));
-    //         }
-    //     }
-    //
-    //     d_test.insert(i, inner);
-    // }
-
-    // println!("{:?}", d_test);
 
     // Calculate the grid size
     let size: usize = (g.count_nodes() as f64).sqrt() as usize;
@@ -229,7 +176,7 @@ fn find_coord(
     let layers: HashMap<Node, usize> = g
         .peel()  // Note: this removes all nodes from graph.
         .into_iter()
-        .filter(|(n, _)| d_to_corner.contains_key(n))
+        .filter(|(n, _)| d_to_corner_1.contains_key(n))
         .collect();
 
     // println!("layers: {:?}", layers);
@@ -237,12 +184,13 @@ fn find_coord(
     // Init the partial map
     // let mut pm = PartialMap::create((0, 0), size);
     let mut pm = PartialMap::create(orig, size);
-    pm.init_corner(corner);
-    pm.init_n1(n1, d_to_corner[&n1], layers[&n1]);
+    pm.init_corner(corner_1);
+    pm.init_corner_2(corner_2);
+    // pm.init_n1(n1, d_to_corner[&n1], layers[&n1]);
 
-    for (n, d) in d_to_n1 {
-        // pm.add_node(n, d_to_corner[&n], d, layers[&n], &d_test[&n]);
-        pm.add_node(n, d_to_corner[&n], d, layers[&n]);
+    // for (n, d) in d_to_n1 {
+    for &n in anchor.keys().chain(once(&target_id)) {
+        pm.add_node(n, d_to_corner_1[&n], d_to_corner_2[&n], layers[&n]);
     }
 
     // println!("{:?}", pm);

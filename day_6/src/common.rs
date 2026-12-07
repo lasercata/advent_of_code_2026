@@ -159,7 +159,13 @@ impl GridGraph {
     /// Runs BFS from `start`.
     /// Calls `f` on every node, with the node and its distance from start as arguments.
     /// Stops when `f` returns `true`.
-    fn bfs<F>(&self, start: Node, mut f: F)
+    /// Args:
+    ///     - start: the node on which start the BFS
+    ///     - test_start: if `true`, run `f` on `start` (and can stop here). Otherwise, skip the
+    ///     test for the first node (useful to find another corner for example)
+    ///     - f: the function indicating when to stop, and giving node and distance to start to
+    ///     caller.
+    fn bfs<F>(&self, start: Node, test_start: bool, mut f: F)
     where
         F: FnMut(Node, usize) -> bool
     {
@@ -169,7 +175,7 @@ impl GridGraph {
         seen.insert(start);
 
         // Apply f for the start node
-        if f(start, 0) {
+        if test_start && f(start, 0) {
             return;
         }
 
@@ -190,12 +196,17 @@ impl GridGraph {
         }
     }
 
-    /// Finds the closest corner from `n` (using BFS).
-    pub fn find_corner_from(&self, node: Node) -> Node {
+    /// Finds the closest corner from `node` (using BFS).
+    /// Args:
+    ///     - node: the start node
+    ///     - impose_different: if `false` and `node` is a corner, return `node`. Otherwise, will
+    ///     search for the closest corner that is not `node`.
+    pub fn find_corner_from(&self, node: Node, impose_different: bool) -> Node {
         let mut corner: Option<Node> = None;
 
         self.bfs(
             node,
+            !impose_different,
             |n, _| {
                 if self.count_connections(n).unwrap_or(0) == 2 {
                     corner = Some(n);
@@ -214,6 +225,7 @@ impl GridGraph {
 
         self.bfs(
             a,
+            true,
             |n, d| {
                 if n == b {
                     dist = Some(d);
