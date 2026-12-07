@@ -1,6 +1,6 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
-type Node = u32;
+pub type Node = u32;
 type NodeList = HashSet<Node>;
 
 /// Represents a non-directed graph (with an adjacency list)
@@ -11,6 +11,10 @@ pub struct GridGraph {
 impl GridGraph {
     pub fn new() -> Self {
         GridGraph { g: HashMap::new() }
+    }
+
+    pub fn clone(&self) -> Self {
+        GridGraph { g: self.g.clone() }
     }
 
     /// Adds the link `n1` <-> `n2` in the graph
@@ -48,7 +52,7 @@ impl GridGraph {
     }
 
     /// Counts the number of nodes contained in the graph
-    fn count_nodes(&self) -> usize {
+    pub fn count_nodes(&self) -> usize {
         self.g.len()
     }
 
@@ -85,7 +89,7 @@ impl GridGraph {
         }
 
         // Remove removed nodes from return value
-        ret.retain(|n| !n_lst.contains(&n));
+        ret.retain(|n| !n_lst.contains(&n) && self.g.contains_key(&n));
 
         ret
     }
@@ -100,25 +104,127 @@ impl GridGraph {
         first_outer.keys().copied().copied().collect()
     }
 
-    /// Finds the node at the center of the grid graph.
+    // /// Finds the node at the center of the grid graph, by removing all layers.
+    // /// This removes all nodes from the graph apart the center one.
+    // pub fn find_center_old(&mut self) -> Node {
+    //     // Base case
+    //     if self.count_nodes() == 1 {
+    //         // Unwrap is safe because we know there is exactly one element.
+    //         let (n, _) = self.g.iter().next().unwrap();
+    //         return *n;
+    //     }
+    //
+    //     // Find the first outer layer
+    //     let mut to_del = self.get_outer_layer();
+    //
+    //     // Remove all layers, one by one
+    //     while self.count_nodes() > 1 {
+    //         to_del = self.remove_nodes(to_del);
+    //     }
+    //
+    //     // Return the last standing node
+    //     let (n, _) = self.g.iter().next().unwrap();
+    //     *n
+    // }
+
+    /// Finds the node at the center of the grid graph, by removing all layers.
+    /// This removes all nodes from the graph.
     pub fn find_center(&mut self) -> Node {
-        // Base case
-        if self.count_nodes() == 1 {
-            // Unwrap is safe because we know there is exactly one element.
-            let (n, _) = self.g.iter().next().unwrap();
-            return *n;
-        }
+        let layers = self.peel();
+        *layers.iter().max_by_key(|e| e.1).unwrap().0
+    }
+
+    /// Calculates the layers of every node in the graph.
+    /// This removes all nodes from the graph.
+    /// Returns a map of `{node: layer_#}` (where `layer_#` is the number of the layer, 0 being the
+    /// outermost one).
+    pub fn peel(&mut self) -> HashMap<Node, usize> {
+        let mut layers: HashMap<Node, usize> = HashMap::new();
+        let mut layer: usize = 0;
 
         // Find the first outer layer
         let mut to_del = self.get_outer_layer();
 
         // Remove all layers, one by one
-        while self.count_nodes() > 1 {
+        while self.count_nodes() > 0 {
+            layers.extend(to_del.iter().map(|n| (*n, layer)).collect::<HashMap<Node, usize>>());
+            layer += 1;
+
             to_del = self.remove_nodes(to_del);
         }
 
-        // Return the last standing node
-        let (n, _) = self.g.iter().next().unwrap();
-        *n
+        layers
+    }
+
+    /// Runs BFS from `start`.
+    /// Calls `f` on every node, with the node and its distance from start as arguments.
+    /// Stops when `f` returns `true`.
+    fn bfs<F>(&self, start: Node, mut f: F)
+    where
+        F: FnMut(Node, usize) -> bool
+    {
+        let mut queue: VecDeque<(Node, usize)> = VecDeque::new();
+        let mut seen: HashSet<Node> = HashSet::new();
+        queue.push_back((start, 0));
+        seen.insert(start);
+
+        // Apply f for the start node
+        if f(start, 0) {
+            return;
+        }
+
+        while let Some((node, dist)) = queue.pop_front() {
+            if let Some(neighbors) = self.g.get(&node) {
+                for neighbor in neighbors {
+                    if !seen.contains(neighbor) {
+                        seen.insert(*neighbor);
+
+                        if f(*neighbor, dist + 1) {
+                            return;
+                        }
+
+                        queue.push_back((*neighbor, dist + 1));
+                    }
+                }
+            }
+        }
+    }
+
+    /// Finds the closest corner from `n` (using BFS).
+    pub fn find_corner_from(&self, node: Node) -> Node {
+        let mut corner: Option<Node> = None;
+
+        self.bfs(
+            node,
+            |n, _| {
+                if self.count_connections(n).unwrap_or(0) == 2 {
+                    corner = Some(n);
+                    true
+                }
+                else {false}
+            }
+        );
+
+        corner.unwrap()
+    }
+
+    /// Calculates the Manhattan distance between `a` and `b` (using BFS).
+    pub fn calc_distance(&self, a: Node, b: Node) -> usize {
+        let mut dist: Option<usize> = None;
+
+        self.bfs(
+            a,
+            |n, d| {
+                if n == b {
+                    dist = Some(d);
+                    true
+                }
+                else {
+                    false
+                }
+            }
+        );
+
+        dist.unwrap()
     }
 }
