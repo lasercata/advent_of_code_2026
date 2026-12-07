@@ -22,14 +22,14 @@ fn manhattan_dist(a: Coord, b: Coord) -> usize {
 struct PartialMap {
     map: HashMap<Node, Coord>, // Coordinates of nodes
     c2: Node, // Reference node (corner 2)
-    orig: Coord, // Coordinates of the origin.
+    orig: (isize, isize), // Coordinates of the origin.
                  // Internally, all coords are indicated by taking 0, 0 as origin (on the corner).
     size: usize, // Size of the square grid
 }
 
 impl PartialMap {
-    fn create(orig: Coord, size: usize) -> Self {
-        PartialMap { map: HashMap::new(), c2: 0, orig, size }
+    fn create(size: usize) -> Self {
+        PartialMap { map: HashMap::new(), c2: 0, orig: (0, 0), size }
     }
 
     /// Sets the given corner as map origin.
@@ -105,14 +105,42 @@ impl PartialMap {
     fn get_coords_offseted(&self, n: Node) -> Option<Coord> {
         let c = self.map.get(&n)?;
 
-        Some((c.0 + self.orig.0, c.1 + self.orig.1))
+        Some((
+            c.0 + (self.orig.0 as isize) as usize,
+            c.1 + (self.orig.1 as isize) as usize
+        ))
     }
 
-    /// Checks if the current situation matches the given anchor
-    fn match_anchor(&self, anchor: &HashMap<Node, Coord>) -> bool {
-        anchor.iter().all(
-            |(&n, &c)| self.get_coords_offseted(n).eq(&Some(c))
-        )
+    /// Checks if the current situation matches the given anchor.
+    /// If it does, it also internally sets the orig coords.
+    fn match_anchor(&mut self, anchor: &HashMap<Node, Coord>) -> bool {
+        let offsets: HashMap<Node, (isize, isize)> = anchor.iter().map(
+            |(n, c)| (
+                *n,
+                (
+                    (c.0 as isize) - (self.map[n].0 as isize),
+                    (c.1 as isize) - (self.map[n].1 as isize),
+                    )
+            )
+        ).collect();
+
+        if offsets.len() == 0 {
+            return false;
+        }
+
+        let (_, &first_o) = offsets.iter().next().unwrap();
+
+        if offsets.iter().all(|(_, &o)| first_o == o) {
+            self.orig = first_o;
+            true
+        }
+        else {
+            false
+        }
+
+        // anchor.iter().all(
+        //     |(&n, &c)| self.get_coords_offseted(n).eq(&Some(c))
+        // )
     }
 
     /// Try to twist the map till it works.
@@ -152,7 +180,6 @@ fn find_coord(
     g: &mut common::GridGraph,
     anchor: HashMap<Node, Coord>,
     target_id: Node,
-    orig: Coord
 ) -> Coord {
     // Calc dist to corners
     let corner_1 = g.find_corner_from(1, false);
@@ -183,7 +210,7 @@ fn find_coord(
 
     // Init the partial map
     // let mut pm = PartialMap::create((0, 0), size);
-    let mut pm = PartialMap::create(orig, size);
+    let mut pm = PartialMap::create(size);
     pm.init_corner(corner_1);
     pm.init_corner_2(corner_2);
     // pm.init_n1(n1, d_to_corner[&n1], layers[&n1]);
@@ -203,14 +230,13 @@ pub fn sol(
     filename: &str,
     anchor: HashMap<Node, Coord>,
     target_id: Node,
-    orig: Coord,
 ) -> String {
     let file_content = fs::read_to_string(filename).expect("File reading error");
 
     let mut g = common::GridGraph::from_str(&file_content)
         .unwrap_or_else(|e| panic!("Input malformed: {e}"));
 
-    let coords = find_coord(&mut g, anchor, target_id, orig);
+    let coords = find_coord(&mut g, anchor, target_id);
 
     format!("{},{}", coords.0, coords.1)
 }

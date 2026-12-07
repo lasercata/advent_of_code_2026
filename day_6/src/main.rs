@@ -22,6 +22,6 @@ fn main() {
         (3, (56, 35)),
     ]);
 
-    println!("    test data:     {}", part_2::sol("data/example.txt", example_anchor, 7, (10, 20)));
-    println!("    instance data: {}", part_2::sol("data/data.txt", data_anchor, 2026, (20, 26)));
+    println!("    test data:     {}", part_2::sol("data/example.txt", example_anchor, 7));
+    println!("    instance data: {}", part_2::sol("data/data.txt", data_anchor, 2026));
 }
