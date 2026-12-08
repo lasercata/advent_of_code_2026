@@ -1,6 +1,5 @@
 mod part_1;
 mod part_2;
-mod common;
 
 fn main() {
     println!("Part 1:");
