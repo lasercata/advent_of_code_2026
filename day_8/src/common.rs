@@ -39,6 +39,29 @@ impl Pwd {
         Some(Pwd::new(seed?, start?, len?))
     }
 
+    /// Calculates seed length.
+    pub fn len(&self) -> usize {
+        self.seed.len()
+    }
+
+    /// Returns `(start, len)`.
+    pub fn get_params(&self) -> (usize, usize) {
+        (self.start, self.len)
+    }
+
+    /// Creates a string from the indexes list `idx`.
+    /// (in `idx`, indexes start from 0, and not from 1)
+    pub fn make_word_from_idx(&self, idx: Vec<usize>) -> String {
+        let mut s = "".to_string();
+        let chars: Vec<char> = self.seed.chars().collect();
+
+        for i in idx {
+            s.push(chars[i]);
+        }
+
+        s
+    }
+
     /// Finds the `n` letters that start from the `n`th letter in the string.
     /// Note: the `n`th letter in the string is at index `n - 1`.
     fn find_n_chars_at_n(&self, n: usize) -> &str {
